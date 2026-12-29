@@ -1,0 +1,45 @@
+import os, sys, tempfile, unittest
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from figureflow import run, scan
+
+class FigureFlowTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(); self.dir = Path(self.tmp.name)
+        # three screenshots out of name order, plus one exact duplicate and a non-image
+        for name, data, t in [("Screenshot c.png", b"C", 3000), ("Screenshot a.png", b"A", 1000),
+                              ("Screenshot b.jpg", b"B", 2000), ("copy of a.png", b"A", 4000)]:
+            p = self.dir / name; p.write_bytes(data); os.utime(p, (t, t))
+        (self.dir / "notes.txt").write_text("ignore me")
+    def tearDown(self): self.tmp.cleanup()
+
+    def test_orders_by_capture_time_not_name(self):
+        kept = [f for f in scan(self.dir) if f.duplicate_of is None]
+        self.assertEqual([f.source.name for f in kept],
+                         ["Screenshot a.png", "Screenshot b.jpg", "Screenshot c.png"])
+        self.assertEqual([f.target_name for f in kept],
+                         ["Figure-01.png", "Figure-02.jpg", "Figure-03.png"])
+
+    def test_duplicate_detected_and_copied_once(self):
+        figs = scan(self.dir)
+        dupes = [f for f in figs if f.duplicate_of is not None]
+        self.assertEqual(len(dupes), 1); self.assertEqual(dupes[0].duplicate_of, 1)
+
+    def test_dry_run_writes_nothing(self):
+        out = self.dir / "figures"; run(self.dir, out, "Figure", "Figures", apply=False)
+        self.assertFalse(out.exists())
+
+    def test_apply_copies_and_originals_untouched(self):
+        out = self.dir / "figures"; run(self.dir, out, "Figure", "My Report", apply=True)
+        self.assertEqual(sorted(p.name for p in out.iterdir()),
+                         ["Figure-01.png", "Figure-02.jpg", "Figure-03.png", "figures.csv", "index.md"])
+        self.assertTrue((self.dir / "Screenshot a.png").exists())
+        index = (out / "index.md").read_text()
+        self.assertIn("Figure 1", index); self.assertIn("duplicates skipped", index)
+
+    def test_custom_prefix(self):
+        kept = [f for f in scan(self.dir, prefix="Step") if f.duplicate_of is None]
+        self.assertEqual(kept[0].target_name, "Step-01.png")
+
+if __name__ == "__main__":
+    unittest.main()
