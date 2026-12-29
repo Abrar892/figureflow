@@ -7,7 +7,7 @@ Figure-01, Figure-02, ... and writes an index you can paste into a report.
 Exact duplicates (same SHA-256) are reported and copied only once.
 """
 from __future__ import annotations
-import argparse, csv, hashlib, shutil, sys
+import argparse, csv, hashlib, html, shutil, sys
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -68,6 +68,31 @@ def write_index(figures: list[Figure], out: Path, title: str) -> None:
         lines += ["## Exact duplicates skipped", ""]
         lines += [f"- `{f.source_label or f.source.name}` is identical to Figure {f.duplicate_of}" for f in dupes] + [""]
     (out / "index.md").write_text("\n".join(lines), encoding="utf-8")
+    # index.html: open in a browser and copy-paste figures + captions into
+    # Word/Google Docs with images and numbering intact.
+    esc = html.escape
+    parts = ["<!DOCTYPE html>", '<html lang="en"><head><meta charset="utf-8">',
+             f"<title>{esc(title)}</title>",
+             "<style>body{font-family:Georgia,serif;max-width:760px;margin:2rem auto;"
+             "padding:0 1rem}figure{margin:2rem 0}img{max-width:100%}"
+             "figcaption{margin-top:.5rem}</style></head><body>",
+             f"<h1>{esc(title)}</h1>",
+             f"<p>{len(kept)} figures, in capture order.</p>"]
+    for f in kept:
+        label = f.source_label or f.source.name
+        parts += ["<figure>",
+                  f'<img src="{esc(f.target_name, quote=True)}" alt="Figure {f.number}">',
+                  f"<figcaption><strong>Figure {f.number}:</strong> "
+                  f"<em>caption — describe what this shows.</em> "
+                  f"(source: <code>{esc(label)}</code>, {f.captured:%Y-%m-%d %H:%M})"
+                  "</figcaption></figure>"]
+    if dupes:
+        parts += ["<h2>Exact duplicates skipped</h2>", "<ul>"]
+        parts += [f"<li><code>{esc(f.source_label or f.source.name)}</code> "
+                  f"is identical to Figure {f.duplicate_of}</li>" for f in dupes]
+        parts += ["</ul>"]
+    parts += ["</body></html>", ""]
+    (out / "index.html").write_text("\n".join(parts), encoding="utf-8")
     with (out / "figures.csv").open("w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh); w.writerow(["figure", "file", "source", "captured", "sha256"])
         for f in kept:
@@ -89,7 +114,7 @@ def run(folder: Path, out: Path, prefix: str, title: str, apply: bool,
     for f in kept:
         shutil.copy2(f.source, out / f.target_name)
     write_index(figures, out, title)
-    print(f"\nCopied {len(kept)} figures to {out} with index.md and figures.csv. Originals untouched.")
+    print(f"\nCopied {len(kept)} figures to {out} with index.md, index.html and figures.csv. Originals untouched.")
     return figures
 
 def main(argv=None) -> int:

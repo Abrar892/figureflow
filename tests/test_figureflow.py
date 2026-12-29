@@ -32,7 +32,8 @@ class FigureFlowTests(unittest.TestCase):
     def test_apply_copies_and_originals_untouched(self):
         out = self.dir / "figures"; run(self.dir, out, "Figure", "My Report", apply=True)
         self.assertEqual(sorted(p.name for p in out.iterdir()),
-                         ["Figure-01.png", "Figure-02.jpg", "Figure-03.png", "figures.csv", "index.md"])
+                         ["Figure-01.png", "Figure-02.jpg", "Figure-03.png", "figures.csv",
+                          "index.html", "index.md"])
         self.assertTrue((self.dir / "Screenshot a.png").exists())
         index = (out / "index.md").read_text()
         self.assertIn("Figure 1", index); self.assertIn("duplicates skipped", index)
@@ -64,6 +65,14 @@ class FigureFlowTests(unittest.TestCase):
         again = [f for f in scan(self.dir, recursive=True, exclude=out)
                  if f.duplicate_of is None]
         self.assertEqual(len(again), 4)
+
+    def test_html_index_escapes_and_lists_figures(self):
+        out = self.dir / "figures"
+        run(self.dir, out, "Figure", "Lab <Figures> & Results", apply=True)
+        page = (out / "index.html").read_text()
+        self.assertIn("Lab &lt;Figures&gt; &amp; Results", page)
+        self.assertIn('<img src="Figure-01.png" alt="Figure 1">', page)
+        self.assertIn("Exact duplicates skipped", page)
 
 if __name__ == "__main__":
     unittest.main()
