@@ -33,7 +33,7 @@ class FigureFlowTests(unittest.TestCase):
         out = self.dir / "figures"; run(self.dir, out, "Figure", "My Report", apply=True)
         self.assertEqual(sorted(p.name for p in out.iterdir()),
                          ["Figure-01.png", "Figure-02.jpg", "Figure-03.png", "figures.csv",
-                          "index.html", "index.md"])
+                          "index.html", "index.md", "index.tex"])
         self.assertTrue((self.dir / "Screenshot a.png").exists())
         index = (out / "index.md").read_text()
         self.assertIn("Figure 1", index); self.assertIn("duplicates skipped", index)
@@ -96,6 +96,14 @@ class FigureFlowTests(unittest.TestCase):
         self.assertIn("caption — describe", index)  # third figure: placeholder
         page = (out / "index.html").read_text()
         self.assertIn("Dashboard &lt;home&gt;", page)  # escaped, not raw HTML
+
+    def test_latex_index_has_figure_environments(self):
+        out = self.dir / "figures"
+        run(self.dir, out, "Figure", "F", apply=True, captions=["A & B_1"])
+        tex = (out / "index.tex").read_text()
+        self.assertIn(r"\includegraphics[width=0.9\textwidth]{Figure-01.png}", tex)
+        self.assertIn(r"\caption{A \& B\_1}", tex)
+        self.assertIn(r"\label{fig:1}", tex)
 
     def test_output_must_differ_from_source(self):
         with self.assertRaises(ValueError):
