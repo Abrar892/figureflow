@@ -22,6 +22,10 @@ order, ready to drop into a lab report, assignment, thesis, or documentation.
   `--width 3` (`Figure-001`), and scans subfolders with `--recursive`.
 - **Refuses to overwrite** figures or an index from an earlier run unless
   you pass `--force`; the output folder can never be the source folder.
+- **Skip drafts** with repeatable `--exclude '*draft*'` globs, and apply
+  **real captions** from a one-per-line `--captions captions.txt` file.
+- **LaTeX ready** — `index.tex` has paste-ready `figure` environments with
+  `\includegraphics`, `\caption` and `\label{fig:N}` for theses and papers.
 - **Dry-run by default** — preview exactly what will happen before anything
   is copied. Add `--apply` to do it.
 - **Fully offline, zero dependencies** — Python 3.10+ standard library only.
@@ -41,6 +45,9 @@ python figureflow.py ./screenshots -o ./report-figures --prefix Figure --title "
 
 # Continue numbering from Figure-008, scan subfolders too
 python figureflow.py ./screenshots --start 8 --width 3 --recursive --apply
+
+# Skip drafts and apply captions you wrote (one per line, in figure order)
+python figureflow.py ./screenshots --exclude '*draft*' --captions captions.txt --apply
 ```
 
 Example output:
@@ -70,6 +77,19 @@ freelancers documenting work, and anyone who has ever renamed
 - Captions are placeholders. FigureFlow numbers and indexes your figures;
   describing what each one shows is still your job.
 
+## FAQ
+
+**Does it rename or delete my screenshots?** No. It copies; originals are
+never moved, renamed or deleted, and it refuses to overwrite an earlier
+run's figures unless you pass `--force`.
+
+**Word, Google Docs, Markdown or LaTeX?** All four: `index.html` for
+Word/Docs paste, `index.md` for Markdown, `index.tex` for LaTeX, and
+`figures.csv` as a record of source file, capture time and SHA-256.
+
+**My screenshots are in subfolders per week.** Use `--recursive`; the
+output folder is always skipped so a previous run is never re-scanned.
+
 ## Tests
 
 ```bash
@@ -82,6 +102,6 @@ MIT — see [LICENSE](LICENSE).
 
 ---
 
-Keywords: screenshot organizer, report figures, figure numbering, lab report
+Keywords: screenshot organizer, latex figures, figure captions, report figures, figure numbering, lab report
 screenshots, duplicate screenshot finder, documentation tool, student
 productivity, offline Python CLI.

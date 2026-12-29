@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `--exclude GLOB` (repeatable): skip draft screenshots by filename pattern.
+- `--captions FILE`: one caption per line, applied in figure order to
+  `index.md`, `index.html` and `index.tex` (HTML/LaTeX-escaped).
+- `index.tex`: paste-ready LaTeX figure environments with labels.
+
 - `--start` / `--width`: continue figure numbering across chapters
   (`Figure-008`, `Figure-001`).
 - `--recursive`: scan subfolders; the output folder is always skipped so a
