@@ -30,10 +30,14 @@ def sha256_of(path: Path) -> str:
             h.update(chunk)
     return h.hexdigest()
 
-def scan(folder: Path, prefix: str = "Figure") -> list[Figure]:
+def scan(folder: Path, prefix: str = "Figure", start: int = 1, width: int = 2) -> list[Figure]:
+    if start < 1:
+        raise ValueError("--start must be 1 or greater")
+    if not 1 <= width <= 6:
+        raise ValueError("--width must be between 1 and 6")
     images = [p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS]
     images.sort(key=lambda p: (p.stat().st_mtime, p.name.lower()))
-    figures, seen, n = [], {}, 0
+    figures, seen, n = [], {}, start - 1
     for p in images:
         digest = sha256_of(p)
         if digest in seen:
@@ -41,7 +45,7 @@ def scan(folder: Path, prefix: str = "Figure") -> list[Figure]:
             continue
         n += 1
         seen[digest] = n
-        figures.append(Figure(n, p, f"{prefix}-{n:02d}{p.suffix.lower()}",
+        figures.append(Figure(n, p, f"{prefix}-{n:0{width}d}{p.suffix.lower()}",
                               datetime.fromtimestamp(p.stat().st_mtime), digest))
     return figures
 
@@ -62,8 +66,9 @@ def write_index(figures: list[Figure], out: Path, title: str) -> None:
         for f in kept:
             w.writerow([f.number, f.target_name, f.source.name, f.captured.isoformat(timespec="seconds"), f.sha256])
 
-def run(folder: Path, out: Path, prefix: str, title: str, apply: bool) -> list[Figure]:
-    figures = scan(folder, prefix)
+def run(folder: Path, out: Path, prefix: str, title: str, apply: bool,
+        start: int = 1, width: int = 2) -> list[Figure]:
+    figures = scan(folder, prefix, start=start, width=width)
     kept = [f for f in figures if f.duplicate_of is None]
     for f in figures:
         print(f"duplicate of Figure {f.duplicate_of}: {f.source.name}" if f.duplicate_of
@@ -84,11 +89,19 @@ def main(argv=None) -> int:
     ap.add_argument("-o", "--out", type=Path, default=None, help="output folder (default: <folder>/figures)")
     ap.add_argument("--prefix", default="Figure", help="file prefix (default: Figure)")
     ap.add_argument("--title", default="Figures", help="index title")
+    ap.add_argument("--start", type=int, default=1,
+                    help="first figure number, e.g. 8 to continue a chapter (default: 1)")
+    ap.add_argument("--width", type=int, default=2,
+                    help="digits in figure numbers, e.g. 3 for Figure-001 (default: 2)")
     ap.add_argument("--apply", action="store_true", help="actually copy (default is a dry-run preview)")
     a = ap.parse_args(argv)
     if not a.folder.is_dir():
         print(f"Not a folder: {a.folder}", file=sys.stderr); return 2
-    run(a.folder, a.out or a.folder / "figures", a.prefix, a.title, a.apply)
+    try:
+        run(a.folder, a.out or a.folder / "figures", a.prefix, a.title, a.apply,
+            start=a.start, width=a.width)
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr); return 2
     return 0
 
 if __name__ == "__main__":

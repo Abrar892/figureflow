@@ -41,5 +41,17 @@ class FigureFlowTests(unittest.TestCase):
         kept = [f for f in scan(self.dir, prefix="Step") if f.duplicate_of is None]
         self.assertEqual(kept[0].target_name, "Step-01.png")
 
+    def test_start_and_width_continue_numbering(self):
+        kept = [f for f in scan(self.dir, start=8, width=3) if f.duplicate_of is None]
+        self.assertEqual([f.target_name for f in kept],
+                         ["Figure-008.png", "Figure-009.jpg", "Figure-010.png"])
+        dupes = [f for f in scan(self.dir, start=8, width=3) if f.duplicate_of is not None]
+        self.assertEqual(dupes[0].duplicate_of, 8)
+
+    def test_invalid_start_or_width_rejected(self):
+        with self.assertRaises(ValueError): scan(self.dir, start=0)
+        with self.assertRaises(ValueError): scan(self.dir, width=0)
+        with self.assertRaises(ValueError): scan(self.dir, width=7)
+
 if __name__ == "__main__":
     unittest.main()
