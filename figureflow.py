@@ -99,7 +99,8 @@ def write_index(figures: list[Figure], out: Path, title: str) -> None:
             w.writerow([f.number, f.target_name, f.source_label or f.source.name, f.captured.isoformat(timespec="seconds"), f.sha256])
 
 def run(folder: Path, out: Path, prefix: str, title: str, apply: bool,
-        start: int = 1, width: int = 2, recursive: bool = False) -> list[Figure]:
+        start: int = 1, width: int = 2, recursive: bool = False,
+        force: bool = False) -> list[Figure]:
     figures = scan(folder, prefix, start=start, width=width,
                    recursive=recursive, exclude=out)
     kept = [f for f in figures if f.duplicate_of is None]
@@ -107,9 +108,22 @@ def run(folder: Path, out: Path, prefix: str, title: str, apply: bool,
         label = f.source_label or f.source.name
         print(f"duplicate of Figure {f.duplicate_of}: {label}" if f.duplicate_of
               else f"{f.target_name}  <-  {label}  ({f.captured:%Y-%m-%d %H:%M})")
+    # Safety: never write into the source folder itself, and never silently
+    # overwrite figures or an index from an earlier run.
+    if out.resolve() == folder.resolve():
+        raise ValueError("Output folder must differ from the screenshot folder.")
+    planned = [f.target_name for f in kept] + ["index.md", "index.html", "figures.csv"]
+    clashes = [name for name in planned if (out / name).exists()]
     if not apply:
+        if clashes:
+            print(f"\nWarning: {len(clashes)} existing file(s) in {out} would need "
+                  f"--force to overwrite: {', '.join(clashes)}")
         print(f"\nDry run: {len(kept)} figures would be copied to {out}. Add --apply to do it.")
         return figures
+    if clashes and not force:
+        raise FileExistsError(
+            f"Refusing to overwrite {len(clashes)} existing file(s) in {out}: "
+            f"{', '.join(clashes)}. Re-run with --force, or choose another -o folder.")
     out.mkdir(parents=True, exist_ok=True)
     for f in kept:
         shutil.copy2(f.source, out / f.target_name)
@@ -129,14 +143,16 @@ def main(argv=None) -> int:
                     help="digits in figure numbers, e.g. 3 for Figure-001 (default: 2)")
     ap.add_argument("--recursive", action="store_true",
                     help="also scan subfolders (the output folder is always skipped)")
+    ap.add_argument("--force", action="store_true",
+                    help="overwrite figures/index already in the output folder")
     ap.add_argument("--apply", action="store_true", help="actually copy (default is a dry-run preview)")
     a = ap.parse_args(argv)
     if not a.folder.is_dir():
         print(f"Not a folder: {a.folder}", file=sys.stderr); return 2
     try:
         run(a.folder, a.out or a.folder / "figures", a.prefix, a.title, a.apply,
-            start=a.start, width=a.width, recursive=a.recursive)
-    except ValueError as exc:
+            start=a.start, width=a.width, recursive=a.recursive, force=a.force)
+    except (ValueError, FileExistsError) as exc:
         print(str(exc), file=sys.stderr); return 2
     return 0
 

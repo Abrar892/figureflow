@@ -15,8 +15,13 @@ order, ready to drop into a lab report, assignment, thesis, or documentation.
 - **Copies, never moves** — your original screenshots are never renamed,
   moved, or deleted.
 - **Writes a caption index** (`index.md`) with a placeholder caption for
-  every figure, plus `figures.csv` (figure, file, source, captured, SHA-256)
-  for records and reproducibility.
+  every figure, an `index.html` you can open in a browser and copy-paste
+  into Word or Google Docs, plus `figures.csv` (figure, file, source,
+  captured, SHA-256) for records and reproducibility.
+- **Continues your numbering** with `--start 8` (next chapter) and
+  `--width 3` (`Figure-001`), and scans subfolders with `--recursive`.
+- **Refuses to overwrite** figures or an index from an earlier run unless
+  you pass `--force`; the output folder can never be the source folder.
 - **Dry-run by default** — preview exactly what will happen before anything
   is copied. Add `--apply` to do it.
 - **Fully offline, zero dependencies** — Python 3.10+ standard library only.
@@ -33,6 +38,9 @@ python figureflow.py ./screenshots --apply
 
 # Custom output folder, prefix and index title
 python figureflow.py ./screenshots -o ./report-figures --prefix Figure --title "Lab Figures" --apply
+
+# Continue numbering from Figure-008, scan subfolders too
+python figureflow.py ./screenshots --start 8 --width 3 --recursive --apply
 ```
 
 Example output:

@@ -74,5 +74,16 @@ class FigureFlowTests(unittest.TestCase):
         self.assertIn('<img src="Figure-01.png" alt="Figure 1">', page)
         self.assertIn("Exact duplicates skipped", page)
 
+    def test_refuses_to_overwrite_without_force(self):
+        out = self.dir / "figures"
+        run(self.dir, out, "Figure", "F", apply=True)
+        with self.assertRaises(FileExistsError):
+            run(self.dir, out, "Figure", "F", apply=True)
+        run(self.dir, out, "Figure", "F", apply=True, force=True)  # explicit: OK
+
+    def test_output_must_differ_from_source(self):
+        with self.assertRaises(ValueError):
+            run(self.dir, self.dir, "Figure", "F", apply=True)
+
 if __name__ == "__main__":
     unittest.main()
