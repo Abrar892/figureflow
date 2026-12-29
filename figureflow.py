@@ -23,6 +23,7 @@ class Figure:
     sha256: str
     duplicate_of: int | None = None
     source_label: str = ""  # path relative to the scanned folder
+    caption: str = ""  # optional caption from --captions file
 
 def sha256_of(path: Path) -> str:
     h = hashlib.sha256()
@@ -69,7 +70,7 @@ def write_index(figures: list[Figure], out: Path, title: str) -> None:
     lines = [f"# {title}", "", f"{len(kept)} figures, in capture order.", ""]
     for f in kept:
         lines += [f"![Figure {f.number}]({f.target_name})", "",
-                  f"**Figure {f.number}:** _caption — describe what this shows._ "
+                  f"**Figure {f.number}:** {f.caption or '_caption — describe what this shows._'} "
                   f"(source: `{f.source_label or f.source.name}`, {f.captured:%Y-%m-%d %H:%M})", ""]
     dupes = [f for f in figures if f.duplicate_of is not None]
     if dupes:
@@ -91,7 +92,7 @@ def write_index(figures: list[Figure], out: Path, title: str) -> None:
         parts += ["<figure>",
                   f'<img src="{esc(f.target_name, quote=True)}" alt="Figure {f.number}">',
                   f"<figcaption><strong>Figure {f.number}:</strong> "
-                  f"<em>caption — describe what this shows.</em> "
+                  f"{esc(f.caption) if f.caption else '<em>caption — describe what this shows.</em>'} "
                   f"(source: <code>{esc(label)}</code>, {f.captured:%Y-%m-%d %H:%M})"
                   "</figcaption></figure>"]
     if dupes:
@@ -109,11 +110,14 @@ def write_index(figures: list[Figure], out: Path, title: str) -> None:
 def run(folder: Path, out: Path, prefix: str, title: str, apply: bool,
         start: int = 1, width: int = 2, recursive: bool = False,
         force: bool = False,
-        exclude_patterns: tuple[str, ...] = ()) -> list[Figure]:
+        exclude_patterns: tuple[str, ...] = (),
+        captions: list[str] | None = None) -> list[Figure]:
     figures = scan(folder, prefix, start=start, width=width,
                    recursive=recursive, exclude=out,
                    exclude_patterns=exclude_patterns)
     kept = [f for f in figures if f.duplicate_of is None]
+    for f, cap in zip(kept, captions or []):
+        f.caption = cap.strip()
     for f in figures:
         label = f.source_label or f.source.name
         print(f"duplicate of Figure {f.duplicate_of}: {label}" if f.duplicate_of
@@ -153,6 +157,8 @@ def main(argv=None) -> int:
                     help="digits in figure numbers, e.g. 3 for Figure-001 (default: 2)")
     ap.add_argument("--recursive", action="store_true",
                     help="also scan subfolders (the output folder is always skipped)")
+    ap.add_argument("--captions", type=Path, default=None, metavar="FILE",
+                    help="text file with one caption per line, applied in figure order")
     ap.add_argument("--exclude", action="append", default=[], metavar="GLOB",
                     help="skip screenshots matching this glob, e.g. --exclude '*draft*' (repeatable)")
     ap.add_argument("--force", action="store_true",
@@ -164,7 +170,9 @@ def main(argv=None) -> int:
     try:
         run(a.folder, a.out or a.folder / "figures", a.prefix, a.title, a.apply,
             start=a.start, width=a.width, recursive=a.recursive, force=a.force,
-            exclude_patterns=tuple(a.exclude))
+            exclude_patterns=tuple(a.exclude),
+            captions=(a.captions.read_text(encoding="utf-8").splitlines()
+                      if a.captions else None))
     except (ValueError, FileExistsError) as exc:
         print(str(exc), file=sys.stderr); return 2
     return 0

@@ -87,6 +87,16 @@ class FigureFlowTests(unittest.TestCase):
         self.assertEqual([f.target_name for f in kept],
                          ["Figure-01.png", "Figure-02.png"])
 
+    def test_captions_applied_in_order(self):
+        out = self.dir / "figures"
+        run(self.dir, out, "Figure", "F", apply=True,
+            captions=["Login screen", "Dashboard <home>"])
+        index = (out / "index.md").read_text()
+        self.assertIn("**Figure 1:** Login screen", index)
+        self.assertIn("caption — describe", index)  # third figure: placeholder
+        page = (out / "index.html").read_text()
+        self.assertIn("Dashboard &lt;home&gt;", page)  # escaped, not raw HTML
+
     def test_output_must_differ_from_source(self):
         with self.assertRaises(ValueError):
             run(self.dir, self.dir, "Figure", "F", apply=True)
