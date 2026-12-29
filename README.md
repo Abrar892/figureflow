@@ -1,0 +1,79 @@
+# FigureFlow — Turn Messy Screenshots into Numbered Report Figures
+
+Your report screenshots are named `Screenshot (47).png`, out of order, with
+duplicates hiding in the folder. **FigureFlow** is a free, offline,
+zero-dependency Python tool that turns a messy screenshot folder into clean,
+numbered report figures — `Figure-01`, `Figure-02`, … — in capture-time
+order, ready to drop into a lab report, assignment, thesis, or documentation.
+
+## What it does
+
+- **Orders screenshots by capture time** (file modification time), not by
+  filename, so figures follow the order you actually took them.
+- **Finds exact duplicates** with SHA-256 and copies each image only once,
+  listing the skipped duplicates in the index.
+- **Copies, never moves** — your original screenshots are never renamed,
+  moved, or deleted.
+- **Writes a caption index** (`index.md`) with a placeholder caption for
+  every figure, plus `figures.csv` (figure, file, source, captured, SHA-256)
+  for records and reproducibility.
+- **Dry-run by default** — preview exactly what will happen before anything
+  is copied. Add `--apply` to do it.
+- **Fully offline, zero dependencies** — Python 3.10+ standard library only.
+  Nothing is uploaded anywhere.
+
+## Quick start
+
+```bash
+# Preview (dry run — writes nothing)
+python figureflow.py ./screenshots
+
+# Copy numbered figures to ./screenshots/figures with index.md + figures.csv
+python figureflow.py ./screenshots --apply
+
+# Custom output folder, prefix and index title
+python figureflow.py ./screenshots -o ./report-figures --prefix Figure --title "Lab Figures" --apply
+```
+
+Example output:
+
+```text
+Figure-01.png  <-  Screenshot 2026-12-28 175534.png  (2026-12-28 17:55)
+Figure-02.png  <-  Screenshot 2026-12-28 175523.png  (2026-12-28 17:55)
+duplicate of Figure 1: Screenshot (copy).png
+
+Copied 2 figures to screenshots/figures with index.md and figures.csv. Originals untouched.
+```
+
+Supported image types: PNG, JPG/JPEG, WebP, BMP, GIF.
+
+## Who it is for
+
+Students writing lab reports and assignments, researchers preparing figures,
+freelancers documenting work, and anyone who has ever renamed
+`Screenshot (47).png` by hand at 2 a.m. before a submission.
+
+## Honest limits
+
+- Order uses file modification time. If you edited or re-saved a screenshot
+  later, its position follows the edit time, not the original capture.
+- Duplicate detection is exact (SHA-256). Near-duplicates — the same screen
+  captured twice with a different clock — are kept as separate figures.
+- Captions are placeholders. FigureFlow numbers and indexes your figures;
+  describing what each one shows is still your job.
+
+## Tests
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+## License
+
+MIT — see [LICENSE](LICENSE).
+
+---
+
+Keywords: screenshot organizer, report figures, figure numbering, lab report
+screenshots, duplicate screenshot finder, documentation tool, student
+productivity, offline Python CLI.
