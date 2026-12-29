@@ -53,5 +53,17 @@ class FigureFlowTests(unittest.TestCase):
         with self.assertRaises(ValueError): scan(self.dir, width=0)
         with self.assertRaises(ValueError): scan(self.dir, width=7)
 
+    def test_recursive_scans_subfolders_and_skips_output(self):
+        sub = self.dir / "week2"; sub.mkdir()
+        late = sub / "Screenshot d.png"; late.write_bytes(b"D"); os.utime(late, (5000, 5000))
+        kept = [f for f in scan(self.dir, recursive=True) if f.duplicate_of is None]
+        self.assertEqual(kept[-1].source_label, "week2/Screenshot d.png")
+        self.assertEqual(len(kept), 4)
+        # a previous output folder inside the tree is never re-scanned
+        out = self.dir / "figures"; run(self.dir, out, "Figure", "F", apply=True, recursive=True)
+        again = [f for f in scan(self.dir, recursive=True, exclude=out)
+                 if f.duplicate_of is None]
+        self.assertEqual(len(again), 4)
+
 if __name__ == "__main__":
     unittest.main()

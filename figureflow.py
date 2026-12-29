@@ -22,6 +22,7 @@ class Figure:
     captured: datetime
     sha256: str
     duplicate_of: int | None = None
+    source_label: str = ""  # path relative to the scanned folder
 
 def sha256_of(path: Path) -> str:
     h = hashlib.sha256()
@@ -30,23 +31,29 @@ def sha256_of(path: Path) -> str:
             h.update(chunk)
     return h.hexdigest()
 
-def scan(folder: Path, prefix: str = "Figure", start: int = 1, width: int = 2) -> list[Figure]:
+def scan(folder: Path, prefix: str = "Figure", start: int = 1, width: int = 2,
+         recursive: bool = False, exclude: Path | None = None) -> list[Figure]:
     if start < 1:
         raise ValueError("--start must be 1 or greater")
     if not 1 <= width <= 6:
         raise ValueError("--width must be between 1 and 6")
-    images = [p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS]
+    candidates = folder.rglob("*") if recursive else folder.iterdir()
+    excluded = exclude.resolve() if exclude is not None else None
+    images = [p for p in candidates if p.is_file() and p.suffix.lower() in IMAGE_EXTS
+              and (excluded is None or excluded not in p.resolve().parents)]
     images.sort(key=lambda p: (p.stat().st_mtime, p.name.lower()))
     figures, seen, n = [], {}, start - 1
     for p in images:
         digest = sha256_of(p)
         if digest in seen:
-            figures.append(Figure(seen[digest], p, "", datetime.fromtimestamp(p.stat().st_mtime), digest, seen[digest]))
+            figures.append(Figure(seen[digest], p, "", datetime.fromtimestamp(p.stat().st_mtime),
+                                  digest, seen[digest], str(p.relative_to(folder))))
             continue
         n += 1
         seen[digest] = n
         figures.append(Figure(n, p, f"{prefix}-{n:0{width}d}{p.suffix.lower()}",
-                              datetime.fromtimestamp(p.stat().st_mtime), digest))
+                              datetime.fromtimestamp(p.stat().st_mtime), digest,
+                              source_label=str(p.relative_to(folder))))
     return figures
 
 def write_index(figures: list[Figure], out: Path, title: str) -> None:
@@ -55,24 +62,26 @@ def write_index(figures: list[Figure], out: Path, title: str) -> None:
     for f in kept:
         lines += [f"![Figure {f.number}]({f.target_name})", "",
                   f"**Figure {f.number}:** _caption — describe what this shows._ "
-                  f"(source: `{f.source.name}`, {f.captured:%Y-%m-%d %H:%M})", ""]
+                  f"(source: `{f.source_label or f.source.name}`, {f.captured:%Y-%m-%d %H:%M})", ""]
     dupes = [f for f in figures if f.duplicate_of is not None]
     if dupes:
         lines += ["## Exact duplicates skipped", ""]
-        lines += [f"- `{f.source.name}` is identical to Figure {f.duplicate_of}" for f in dupes] + [""]
+        lines += [f"- `{f.source_label or f.source.name}` is identical to Figure {f.duplicate_of}" for f in dupes] + [""]
     (out / "index.md").write_text("\n".join(lines), encoding="utf-8")
     with (out / "figures.csv").open("w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh); w.writerow(["figure", "file", "source", "captured", "sha256"])
         for f in kept:
-            w.writerow([f.number, f.target_name, f.source.name, f.captured.isoformat(timespec="seconds"), f.sha256])
+            w.writerow([f.number, f.target_name, f.source_label or f.source.name, f.captured.isoformat(timespec="seconds"), f.sha256])
 
 def run(folder: Path, out: Path, prefix: str, title: str, apply: bool,
-        start: int = 1, width: int = 2) -> list[Figure]:
-    figures = scan(folder, prefix, start=start, width=width)
+        start: int = 1, width: int = 2, recursive: bool = False) -> list[Figure]:
+    figures = scan(folder, prefix, start=start, width=width,
+                   recursive=recursive, exclude=out)
     kept = [f for f in figures if f.duplicate_of is None]
     for f in figures:
-        print(f"duplicate of Figure {f.duplicate_of}: {f.source.name}" if f.duplicate_of
-              else f"{f.target_name}  <-  {f.source.name}  ({f.captured:%Y-%m-%d %H:%M})")
+        label = f.source_label or f.source.name
+        print(f"duplicate of Figure {f.duplicate_of}: {label}" if f.duplicate_of
+              else f"{f.target_name}  <-  {label}  ({f.captured:%Y-%m-%d %H:%M})")
     if not apply:
         print(f"\nDry run: {len(kept)} figures would be copied to {out}. Add --apply to do it.")
         return figures
@@ -93,13 +102,15 @@ def main(argv=None) -> int:
                     help="first figure number, e.g. 8 to continue a chapter (default: 1)")
     ap.add_argument("--width", type=int, default=2,
                     help="digits in figure numbers, e.g. 3 for Figure-001 (default: 2)")
+    ap.add_argument("--recursive", action="store_true",
+                    help="also scan subfolders (the output folder is always skipped)")
     ap.add_argument("--apply", action="store_true", help="actually copy (default is a dry-run preview)")
     a = ap.parse_args(argv)
     if not a.folder.is_dir():
         print(f"Not a folder: {a.folder}", file=sys.stderr); return 2
     try:
         run(a.folder, a.out or a.folder / "figures", a.prefix, a.title, a.apply,
-            start=a.start, width=a.width)
+            start=a.start, width=a.width, recursive=a.recursive)
     except ValueError as exc:
         print(str(exc), file=sys.stderr); return 2
     return 0
