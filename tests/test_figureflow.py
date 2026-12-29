@@ -81,6 +81,12 @@ class FigureFlowTests(unittest.TestCase):
             run(self.dir, out, "Figure", "F", apply=True)
         run(self.dir, out, "Figure", "F", apply=True, force=True)  # explicit: OK
 
+    def test_exclude_glob_skips_drafts(self):
+        kept = [f for f in scan(self.dir, exclude_patterns=("*b.jpg",))
+                if f.duplicate_of is None]
+        self.assertEqual([f.target_name for f in kept],
+                         ["Figure-01.png", "Figure-02.png"])
+
     def test_output_must_differ_from_source(self):
         with self.assertRaises(ValueError):
             run(self.dir, self.dir, "Figure", "F", apply=True)

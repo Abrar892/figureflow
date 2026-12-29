@@ -7,7 +7,7 @@ Figure-01, Figure-02, ... and writes an index you can paste into a report.
 Exact duplicates (same SHA-256) are reported and copied only once.
 """
 from __future__ import annotations
-import argparse, csv, hashlib, html, shutil, sys
+import argparse, csv, fnmatch, hashlib, html, shutil, sys
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -32,15 +32,23 @@ def sha256_of(path: Path) -> str:
     return h.hexdigest()
 
 def scan(folder: Path, prefix: str = "Figure", start: int = 1, width: int = 2,
-         recursive: bool = False, exclude: Path | None = None) -> list[Figure]:
+         recursive: bool = False, exclude: Path | None = None,
+         exclude_patterns: tuple[str, ...] = ()) -> list[Figure]:
     if start < 1:
         raise ValueError("--start must be 1 or greater")
     if not 1 <= width <= 6:
         raise ValueError("--width must be between 1 and 6")
     candidates = folder.rglob("*") if recursive else folder.iterdir()
     excluded = exclude.resolve() if exclude is not None else None
-    images = [p for p in candidates if p.is_file() and p.suffix.lower() in IMAGE_EXTS
-              and (excluded is None or excluded not in p.resolve().parents)]
+    def wanted(p: Path) -> bool:
+        if not p.is_file() or p.suffix.lower() not in IMAGE_EXTS:
+            return False
+        if excluded is not None and excluded in p.resolve().parents:
+            return False
+        label = str(p.relative_to(folder))
+        return not any(fnmatch.fnmatch(p.name, pat) or fnmatch.fnmatch(label, pat)
+                       for pat in exclude_patterns)
+    images = [p for p in candidates if wanted(p)]
     images.sort(key=lambda p: (p.stat().st_mtime, p.name.lower()))
     figures, seen, n = [], {}, start - 1
     for p in images:
@@ -100,9 +108,11 @@ def write_index(figures: list[Figure], out: Path, title: str) -> None:
 
 def run(folder: Path, out: Path, prefix: str, title: str, apply: bool,
         start: int = 1, width: int = 2, recursive: bool = False,
-        force: bool = False) -> list[Figure]:
+        force: bool = False,
+        exclude_patterns: tuple[str, ...] = ()) -> list[Figure]:
     figures = scan(folder, prefix, start=start, width=width,
-                   recursive=recursive, exclude=out)
+                   recursive=recursive, exclude=out,
+                   exclude_patterns=exclude_patterns)
     kept = [f for f in figures if f.duplicate_of is None]
     for f in figures:
         label = f.source_label or f.source.name
@@ -143,6 +153,8 @@ def main(argv=None) -> int:
                     help="digits in figure numbers, e.g. 3 for Figure-001 (default: 2)")
     ap.add_argument("--recursive", action="store_true",
                     help="also scan subfolders (the output folder is always skipped)")
+    ap.add_argument("--exclude", action="append", default=[], metavar="GLOB",
+                    help="skip screenshots matching this glob, e.g. --exclude '*draft*' (repeatable)")
     ap.add_argument("--force", action="store_true",
                     help="overwrite figures/index already in the output folder")
     ap.add_argument("--apply", action="store_true", help="actually copy (default is a dry-run preview)")
@@ -151,7 +163,8 @@ def main(argv=None) -> int:
         print(f"Not a folder: {a.folder}", file=sys.stderr); return 2
     try:
         run(a.folder, a.out or a.folder / "figures", a.prefix, a.title, a.apply,
-            start=a.start, width=a.width, recursive=a.recursive, force=a.force)
+            start=a.start, width=a.width, recursive=a.recursive, force=a.force,
+            exclude_patterns=tuple(a.exclude))
     except (ValueError, FileExistsError) as exc:
         print(str(exc), file=sys.stderr); return 2
     return 0
